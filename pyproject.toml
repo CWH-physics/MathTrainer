@@ -1,0 +1,38 @@
+[project]
+name = "mathtrainer"
+version = "0.1.0"
+description = "Adaptive maths practice with handwritten answers from a reMarkable tablet, graded by Claude"
+requires-python = ">=3.11"
+dependencies = [
+  "claude-agent-sdk",
+  "fastapi",
+  "uvicorn[standard]",
+  "jinja2",
+  "sqlmodel",
+  "pymupdf",
+  "mss",
+  "pywin32; sys_platform == 'win32'",
+  "pillow",
+  "pyyaml",
+  "python-multipart",
+  "markdown",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+mathtrainer = "mathtrainer.web.app:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+mathtrainer = ["web/templates/*.html", "web/static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

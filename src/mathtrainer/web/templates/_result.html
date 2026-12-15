@@ -1,0 +1,17 @@
+{% include "_feedback.html" %}
+<div class="card result">
+  <div class="label">Rating update</div>
+  {% set delta = a.theta_topic_after - a.theta_topic_before %}
+  <div class="stats">
+    <div class="stat"><div class="label">Score</div><div class="value">{{ '%.2f'|format(a.final_score) }}</div>
+      <div class="sub">mark {{ '%.2f'|format(a.grade_score) }}, {{ hints|length }} hint{{ '' if hints|length == 1 else 's' }}</div></div>
+    <div class="stat"><div class="label">Expected</div><div class="value">{{ '%.2f'|format(a.expected) }}</div></div>
+    <div class="stat"><div class="label">{{ q.topic|title }}</div><div class="value">{{ a.theta_topic_after|round|int }}</div>
+      <div class="sub {{ 'up' if delta >= 0 else 'down' }}">{{ '%+d'|format(delta|round|int) }}</div></div>
+    <div class="stat"><div class="label">Question difficulty</div><div class="value">{{ a.item_after|round|int }}</div>
+      <div class="sub">was {{ a.item_before|round|int }}</div></div>
+  </div>
+  {% if next_expected is defined %}<p class="small muted">Next question: predicted success {{ (next_expected * 100)|round|int }}%.</p>{% endif %}
+  <a class="btn primary" id="btn-next" href="/practice?topic={{ q.topic }}&exclude={{ q.id }}">Next question <kbd>N</kbd></a>
+  <a class="btn ghost" href="/">Dashboard</a>
+</div>

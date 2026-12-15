@@ -1,0 +1,23 @@
+<div class="card">
+  <div class="label">Answer pages ({{ captures|length }})</div>
+  {% if capture_error %}<div class="error">{{ capture_error }}</div>{% endif %}
+  <div class="thumbs">
+  {% for c in captures %}
+    <figure>
+      <a href="/captures/{{ c }}" target="_blank"><img src="/captures/{{ c }}" alt="page {{ loop.index }}"></a>
+      <figcaption>Page {{ loop.index }}
+        {% if a.status == 'open' %}<button class="link" hx-post="/attempt/{{ a.id }}/capture/{{ c }}/delete" hx-target="#captures">remove</button>{% endif %}
+      </figcaption>
+    </figure>
+  {% else %}
+    <p class="muted small">No pages captured yet.</p>
+  {% endfor %}
+  </div>
+  {% if a.status == 'open' %}
+  <form class="upload" hx-post="/attempt/{{ a.id }}/upload" hx-target="#captures" hx-encoding="multipart/form-data">
+    <label class="small muted">or upload an exported page (PNG/JPG/PDF):</label>
+    <input type="file" name="file" accept=".png,.jpg,.jpeg,.pdf" required>
+    <button class="btn small">Upload</button>
+  </form>
+  {% endif %}
+</div>

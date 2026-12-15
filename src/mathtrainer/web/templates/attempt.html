@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ q.id }} · MathTrainer{% endblock %}
+{% block body %}
+<div class="attempt" data-started="{{ a.started_at.isoformat() }}" data-status="{{ a.status }}">
+  <section class="left">
+    <div class="card question">
+      <div class="meta">
+        <span>{{ q.book }} · Ch. {{ q.chapter }} · Ex. {{ q.exercise }}</span>
+        <span class="pill">difficulty {{ q.rating|round|int }}</span>
+        <span class="pill">your {{ q.topic|title }}: {{ theta|round|int }}</span>
+        {% if a.status in ['open', 'transcribed'] %}<span class="timer" id="timer">0:00</span>{% endif %}
+      </div>
+      <div class="statement">{{ q.statement|md }}</div>
+    </div>
+    <div id="hints">{% include "_hints.html" %}</div>
+    {% if a.status == 'open' %}
+    <div class="actions" id="actions">
+      <button id="btn-hint" class="btn" hx-post="/attempt/{{ a.id }}/hint" hx-target="#hints" hx-indicator="#busy">Hint <kbd>H</kbd></button>
+      <button id="btn-capture" class="btn" hx-post="/attempt/{{ a.id }}/capture" hx-target="#captures" hx-indicator="#busy">Capture page <kbd>C</kbd></button>
+      <button id="btn-submit" class="btn primary" hx-post="/attempt/{{ a.id }}/submit" hx-target="#flow" hx-indicator="#busy">Submit <kbd>S</kbd></button>
+      <form method="post" action="/attempt/{{ a.id }}/skip"><button class="btn ghost">Skip</button></form>
+    </div>
+    <p class="muted small">Write your answer on the tablet with Screen Share running. Press <b>Capture page</b> for each page, then <b>Submit</b>.</p>
+    {% endif %}
+    <div id="busy" class="busy">Working… <span class="spinner"></span></div>
+  </section>
+  <section class="right">
+    <div id="captures">{% include "_captures.html" %}</div>
+    <div id="flow">
+      {% if a.status == 'transcribed' %}{% include "_review.html" %}
+      {% elif a.status == 'graded' %}{% include "_feedback.html" %}
+      {% elif a.status == 'rated' %}{% include "_result.html" %}{% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

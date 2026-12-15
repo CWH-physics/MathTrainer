@@ -1,0 +1,18 @@
+<div id="actions" hx-swap-oob="delete"></div>
+<div class="card">
+  <div class="label">Transcription — check it before grading</div>
+  {% if tmeta.blank %}<div class="error">The pages look blank.</div>{% endif %}
+  {% if tmeta.uncertain_spans %}
+  <div class="warn small"><b>Unsure readings:</b>
+    <ul>{% for u in tmeta.uncertain_spans %}<li>“{{ u.text }}”{% if u.alternatives %} — maybe {{ u.alternatives }}{% endif %}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <div class="rendered" id="preview">{{ a.transcription|md }}</div>
+  <form hx-post="/attempt/{{ a.id }}/grade" hx-target="#flow" hx-indicator="#busy">
+    <details><summary>Fix the transcription (Markdown + LaTeX)</summary>
+      <textarea name="transcription" rows="14" spellcheck="false">{{ a.transcription }}</textarea>
+      <button type="button" class="btn small" hx-post="/preview" hx-include="[name=transcription]" hx-target="#preview">Update preview</button>
+    </details>
+    <button class="btn primary">Grade my answer</button>
+  </form>
+</div>

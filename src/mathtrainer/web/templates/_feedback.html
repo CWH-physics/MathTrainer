@@ -1,0 +1,33 @@
+<div class="card">
+  <div class="label">Feedback</div>
+  <div class="verdict-row"><span class="verdict big {{ a.verdict }}">{{ verdict_labels.get(a.verdict, a.verdict) }}</span>
+    <span class="muted">mark {{ '%.2f'|format(a.grade_score) }}{% if a.disputed %} (your override){% endif %}</span></div>
+  <div class="rendered">{{ grade.feedback|md }}</div>
+  {% if grade.errors %}
+  <h4>Issues</h4>
+  <ul>{% for e in grade.errors %}<li><b>{{ e.location }}:</b> {{ e.issue|md }}{% if e.possibly_transcription %} <span class="warn small">possibly a transcription slip</span>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if grade.missing_steps %}
+  <h4>Missing steps</h4><ul>{% for m in grade.missing_steps %}<li>{{ m|md }}</li>{% endfor %}</ul>
+  {% endif %}
+  <details><summary>Your answer (as graded)</summary><div class="rendered">{{ a.transcription|md }}</div></details>
+  <details><summary>Reference solution{% if not q.verified %} <span class="muted small">(AI-written, unverified)</span>{% endif %}</summary><div class="rendered">{{ q.reference_solution|md }}</div></details>
+  {% if q.book_answer %}<details><summary>Answer in the book</summary><div class="rendered">{{ q.book_answer|md }}</div></details>{% endif %}
+
+  {% if a.status == 'graded' %}
+  <form class="inline" hx-post="/attempt/{{ a.id }}/dispute" hx-target="#flow">
+    <span class="small muted">Disagree with the verdict?</span>
+    <select name="verdict">{% for k, v in verdict_labels.items() %}<option value="{{ k }}" {{ 'selected' if k == a.verdict }}>{{ v }}</option>{% endfor %}</select>
+    <button class="btn small ghost">Override</button>
+  </form>
+  <form class="finish" hx-post="/attempt/{{ a.id }}/finish" hx-target="#flow">
+    <div class="label">How hard did this feel?</div>
+    <div class="scale">
+      {% for v, l in [(1,'Very easy'),(2,'Easy'),(3,'About right'),(4,'Hard'),(5,'Very hard')] %}
+      <label><input type="radio" name="self_difficulty" value="{{ v }}" {{ 'checked' if v == 3 }}> {{ l }}</label>
+      {% endfor %}
+    </div>
+    <button class="btn primary">Update rating &amp; continue</button>
+  </form>
+  {% endif %}
+</div>
