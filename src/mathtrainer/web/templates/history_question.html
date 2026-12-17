@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ q.label }} · MathTrainer{% endblock %}
+{% block body %}
+<p><a href="/history">← History</a></p>
+<div class="page-head"><div><h1>{{ q.label }}</h1><p class="muted">{{ q.topic|topic }}, from {{ q.book }}</p></div>
+<a class="btn primary" href="/question/{{ q.id }}/start">Try again</a></div>
+{% if not counts %}<p class="muted">You did this recently, so another go now is for review and won't change your Elo.</p>{% endif %}
+<div class="paper">{{ q.statement|md }}</div>
+{% if q.background %}<details class="panel"><summary>Background</summary>{{ q.background|md }}</details>{% endif %}
+<details class="panel"><summary>Full solution</summary>{% include "_solution.html" %}</details>
+<h2>Your attempts</h2>
+{% for a in attempts %}
+<details class="panel" {{ 'open' if loop.first }}><summary><span class="verdict {{ a.verdict }}">{{ verdict_labels.get(a.verdict, a.verdict) }}</span>
+  {{ a.rated_at.astimezone().strftime('%d %b %Y, %H:%M') }}, scored {{ (100 * a.final_score)|round|int }}% with {{ a.jget('hints')|length }} hint{{ '' if a.jget('hints')|length == 1 else 's' }}{% if a.self_marked %}, self-marked{% endif %}{% if a.status == 'reviewed' %}, review{% endif %}</summary>
+  {% if a.transcription %}<h4>Your answer</h4><div class="rendered">{{ a.transcription|md }}</div>{% endif %}
+  {% if a.jget('grade').feedback %}<h4>Feedback</h4><div class="rendered">{{ a.jget('grade').feedback|md }}</div>{% endif %}
+  {% if a.jget('captures') %}<div class="thumbs">{% for c in a.jget('captures') %}<a href="/captures/{{ c }}" target="_blank"><img src="/captures/{{ c }}" alt="Answer page {{ loop.index }}"></a>{% endfor %}</div>
+  {% elif not a.transcription %}<p class="muted">Worked on paper in no-wifi mode.</p>{% endif %}
+</details>
+{% endfor %}
+{% endblock %}

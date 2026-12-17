@@ -1,0 +1,7 @@
+<div id="profile" class="profile"{% if swap_profile %} hx-swap-oob="true"{% endif %}>
+  <div class="profile-row"><span class="rank-chip" aria-hidden="true">{{ me.rank.symbol }}</span>
+    <span><b>{{ me.rating|round|int }}</b><small>{{ me.rank.name }}</small></span>
+    <span class="streak {{ 'lit' if me.streak }}" title="{{ me.streak }}-day streak"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M8 0c1 4 6 6 6 12a6 6 0 0 1-12 0c0-2 1-4 2.5-5 0 2 .8 3 1.7 3.2C7 7 6 4 8 0z"/></svg>{{ me.streak }}</span></div>
+  <div class="bar" role="img" aria-label="{{ me.into }} of {{ me.span }} XP to the next level"><i style="width:{{ me.pct }}%"></i></div>
+  <small>Level {{ me.level }}, {{ me.into }}/{{ me.span }} XP</small>
+</div>

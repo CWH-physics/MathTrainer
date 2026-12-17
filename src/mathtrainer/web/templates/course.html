@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ course.title }} · MathTrainer{% endblock %}
+{% block mode %}revisel{% endblock %}
+{% block body %}
+<div class="page-head"><span class="rank-chip big">{{ rank_of(theta).symbol }}</span><div><h1>{{ course.title }}</h1>
+<p class="muted">{{ course.code }}, rated {{ theta|round|int }} ({{ rank_of(theta).name }})</p></div>
+<a class="btn primary" href="/practice?topic={{ course.topic }}">Mixed practice</a></div>
+<ol class="path">
+{% for r in units %}
+  <li class="{{ 'done' if r.questions and r.done == r.questions }} {{ 'beyond' if not r.unit.week }}">
+    <span class="node">{{ loop.index }}</span>
+    <div><b>{{ r.unit.title }}</b>
+      <small class="muted">{% if r.unit.week %}Week {{ r.unit.week }}, notes section {{ r.unit.section }}{% else %}Not in your notes, but on the 2026 paper{% endif %}. {{ r.done }} of {{ r.questions }} done</small></div>
+    <span class="stars" role="img" aria-label="{{ r.stars }} of 3 stars">{% for i in range(3) %}<i class="{{ 'on' if i < r.stars }}">★</i>{% endfor %}</span>
+    {% if r.questions %}<a class="btn" href="/practice?topic={{ course.topic }}&unit={{ r.unit.slug }}" aria-label="Play {{ r.unit.title }}">Play</a>{% else %}<span class="muted small">No questions yet</span>{% endif %}
+  </li>
+{% endfor %}
+</ol>
+{% endblock %}

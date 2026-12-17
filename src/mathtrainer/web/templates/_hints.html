@@ -1,3 +1,1 @@
-{% for h in hints %}
-<div class="card hint"><div class="label">Hint {{ loop.index }}</div>{{ h|md }}</div>
-{% endfor %}
+{% for h in hints %}<div class="panel hint"><b>Hint {{ loop.index }}</b>{{ h|md }}</div>{% endfor %}

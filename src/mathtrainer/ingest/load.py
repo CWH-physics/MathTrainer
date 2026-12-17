@@ -40,7 +40,7 @@ from sqlmodel import select
 from .. import config, db
 from ..rating import difficulty_to_rating
 
-SECTIONS = {"Question": "statement", "Book answer": "book_answer",
+SECTIONS = {"Background": "background", "Question": "statement", "Book answer": "book_answer",
             "Reference solution": "reference_solution", "Hints": "hints"}
 
 
@@ -51,7 +51,8 @@ def parse_file(path: Path) -> dict[str, Any]:
         raise ValueError(f"{path}: missing YAML frontmatter")
     meta = yaml.safe_load(m.group(1)) or {}
     body = m.group(2)
-    parts = re.split(r"^## (.+?)\s*$", body, flags=re.M)
+    # Split only on our own headings: solutions may contain "## ..." headings of their own.
+    parts = re.split(rf"^## ({'|'.join(SECTIONS)})\s*$", body, flags=re.M)
     sections: dict[str, str] = {}
     for title, content in zip(parts[1::2], parts[2::2]):
         if title.strip() in SECTIONS:
@@ -62,10 +63,11 @@ def parse_file(path: Path) -> dict[str, Any]:
 
 def write_file(path: Path, q: dict[str, Any]) -> None:
     meta_keys = ["id", "book", "chapter", "exercise", "page", "topic", "subtopics",
-                 "difficulty_prior", "has_book_answer", "verified"]
+                 "unit", "notes_ref", "coverage", "difficulty_prior", "has_book_answer", "verified"]
     meta = {k: q.get(k) for k in meta_keys if q.get(k) is not None}
     hints = "\n".join(f"{i}. {h.strip()}" for i, h in enumerate(q.get("hints", []), 1))
-    body = (
+    background = (q.get("background") or "").strip()
+    body = (f"## Background\n\n{background}\n\n" if background else "") + (
         f"## Question\n\n{q['statement'].strip()}\n\n"
         f"## Book answer\n\n{(q.get('book_answer') or '').strip()}\n\n"
         f"## Reference solution\n\n{(q.get('reference_solution') or '').strip()}\n\n"
@@ -85,7 +87,7 @@ def load_all(root: Path | None = None) -> int:
             q = s.get(db.Question, d["id"])
             if q is None:
                 q = db.Question(id=d["id"], book=d["book"], chapter=d["chapter"], exercise=str(d["exercise"]),
-                                topic=d["topic"], statement=d.get("statement", ""),
+                                topic=d["topic"], difficulty_prior=d.get("difficulty_prior", 3), statement=d.get("statement", ""),
                                 rating=difficulty_to_rating(d.get("difficulty_prior", 3)))
             prior_changed = q.difficulty_prior != d.get("difficulty_prior", 3)
             q.book, q.chapter, q.exercise = d["book"], d["chapter"], str(d["exercise"])
@@ -98,6 +100,8 @@ def load_all(root: Path | None = None) -> int:
             q.book_answer = d.get("book_answer", "")
             q.reference_solution = d.get("reference_solution", "")
             q.hints_json = json.dumps(d["hints"])
+            q.unit, q.notes_ref = d.get("unit", ""), d.get("notes_ref", "")
+            q.coverage, q.background = d.get("coverage", ""), d.get("background", "")
             q.verified = bool(d.get("verified", False))
             q.source_path = d["source_path"]
             s.add(q)

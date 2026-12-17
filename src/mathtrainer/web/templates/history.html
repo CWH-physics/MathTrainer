@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}History · MathTrainer{% endblock %}
+{% block body %}
+<h1>History</h1>
+{% if unfinished %}<h2>Unfinished</h2>
+<div class="resume">{% for a, q in unfinished %}<a href="/attempt/{{ a.id }}"><span>{{ a.started_at.astimezone().strftime('%d %b') }}</span><b>{{ q.label }}</b> {{ q.topic|topic }}<i>Resume</i></a>{% endfor %}</div>{% endif %}
+<form class="filters" method="get">
+  <select name="topic" aria-label="Topic" onchange="this.form.submit()"><option value="">All topics</option>{% for t in topics %}<option value="{{ t }}" {{ 'selected' if t == topic }}>{{ t|topic }}</option>{% endfor %}</select>
+  <select name="outcome" aria-label="Result" onchange="this.form.submit()"><option value="">Any result</option><option value="passed" {{ 'selected' if outcome == 'passed' }}>Passed last time</option><option value="failed" {{ 'selected' if outcome == 'failed' }}>Needs another go</option></select>
+</form>
+{% if rows %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Question</th><th>Topic</th><th>Last result</th><th>Best</th><th>Tries</th><th>Last tried</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td><a href="/history/{{ r.q.id }}">{{ r.q.label }}</a></td><td>{{ r.q.topic|topic }}</td>
+    <td><span class="verdict {{ r.last.verdict }}">{{ verdict_labels.get(r.last.verdict, r.last.verdict) }}</span></td>
+    <td>{{ (100 * r.best)|round|int }}%</td><td>{{ r.attempts|length }}</td>
+    <td>{{ r.last.rated_at.astimezone().strftime('%d %b %Y') }}</td>
+    <td><a class="btn small" href="/question/{{ r.q.id }}/start">Try again</a></td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="muted">{% if topic or outcome %}Nothing matches those filters.{% else %}Questions you finish appear here with their solutions, ready to try again.{% endif %}</p>{% endif %}
+{% endblock %}

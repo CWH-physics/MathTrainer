@@ -3,7 +3,11 @@ __pycache__/
 *.egg-info/
 # Copyrighted source material and personal data: keep local only
 data/Textbooks_pdfs/
+data/Otherreasources/
 data/questions/
 data/captures/
 data/pages/
 data/*.db
+data/backups/
+MathTrainer-*.zip
+.pytest_cache/

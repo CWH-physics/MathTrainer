@@ -6,12 +6,20 @@ from ..llm import run_structured
 
 VERDICT_SCORES = {"correct": 1.0, "minor_gaps": 0.75, "major_gaps": 0.35, "incorrect": 0.0}
 
+STANDARDS = {
+    "mathematics": "- Expect second-year rigour: every claim justified, though routine algebra can be brief.\n",
+    "physics": "- Expect second-year physics standards: state the law or symmetry used, carry the working through, and "
+               "get signs, directions, units and limits right. Formal mathematical rigour is not required.\n"
+               "- A correct method with an arithmetic slip is minor_gaps. A correct final answer with no "
+               "working is at most major_gaps, unless the question only asks to state a result.\n",
+}
+
 SYSTEM = (
-    "You are a careful, fair university mathematics examiner marking a second-year undergraduate's answer. "
+    "You are a careful, fair university {subject} examiner marking a second-year undergraduate's answer. "
     "Judge the student's own argument on its merits:\n"
     "- Accept any valid approach, even if it differs from the reference solution (the reference is a guide, "
     "not a mark scheme, and may itself contain errors).\n"
-    "- Expect second-year rigour: every claim justified, though routine algebra can be brief.\n"
+    "{standards}"
     "- Never credit steps that are not written, and never fill in gaps on the student's behalf.\n"
     "- The answer was transcribed from handwriting; if an error looks like a transcription slip "
     "(e.g. a misread symbol) rather than a mathematical one, say so instead of penalising it.\n"
@@ -41,7 +49,8 @@ SCHEMA = {
 }
 
 
-async def grade(question: str, reference: str, book_answer: str, answer_latex: str, hints: list[str]) -> dict:
+async def grade(question: str, reference: str, book_answer: str, answer_latex: str, hints: list[str],
+                subject: str = "mathematics") -> dict:
     prompt = (
         f"## Question\n{question}\n\n## Reference solution\n{reference or '(none)'}\n\n"
         f"## Printed answer from the textbook\n{book_answer or '(none)'}\n\n"
@@ -49,7 +58,8 @@ async def grade(question: str, reference: str, book_answer: str, answer_latex: s
         + ("\n".join(f"- {h}" for h in hints) if hints else "(none)")
         + f"\n\n## Student's answer (transcribed from handwriting)\n{answer_latex}\n\nMark this answer."
     )
-    r = await run_structured(prompt, SCHEMA, system=SYSTEM, model=config.MODEL)
+    r = await run_structured(prompt, SCHEMA, system=SYSTEM.replace("{subject}", subject).replace("{standards}", STANDARDS[subject]),
+                             model=config.MODEL)
     # Keep the numeric score inside the band implied by the verdict.
     bands = {"correct": (0.9, 1.0), "minor_gaps": (0.6, 0.9), "major_gaps": (0.2, 0.6), "incorrect": (0.0, 0.2)}
     lo, hi = bands[r["verdict"]]

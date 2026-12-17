@@ -1,12 +1,54 @@
 # MathTrainer
 
-Adaptive maths practice. You write answers by hand on a reMarkable tablet, Claude transcribes and grades them, and an Elo-style rating picks the next question.
+Adaptive maths and physics practice. You write answers by hand, Claude transcribes and grades them, and an Elo-style rating picks the next question.
 
-1. Exercises are extracted from textbook PDFs into Markdown + LaTeX, with a reference solution and a three-step hint ladder (`data/questions/`).
-2. The web UI shows a question pitched at about a 70% predicted success rate for your current rating in that topic.
-3. You write on the tablet with **Screen Share** running. **Capture page** grabs the reMarkable window. **Hint** looks at your work so far and gives the next hint.
-4. **Submit** transcribes your handwriting to LaTeX. You check or fix it, then Claude grades it and gives feedback.
-5. You rate how hard the question felt. Your topic rating, your global rating and the question's difficulty are updated.
+## What's in the menu
+
+| Section | What it does |
+| --- | --- |
+| **Revisel** | Practise the skills in a course you are taking. Currently Electromagnetism 1 (PHYS20141), split into units that follow the lecture notes. |
+| **Trainl** | Empty for now. Later: make course notes in between questions. |
+| **Practicel** | General skills. Currently group theory. |
+| **History** | Every question you've finished, with the full solution, your answers and feedback. **Try again** starts a new attempt, and unfinished questions can be resumed. |
+| **Question bank** | Browse, edit and verify questions. Shows solutions. |
+
+## How a question works
+
+1. The app picks a question you have about a 70% chance of getting right. If it needs something your notes skip or barely mention, a short background section introduces it.
+2. Write on the tablet with **Screen Share** running. **Capture page** grabs the page, and **Hint** looks at your work so far.
+3. **Submit** transcribes your handwriting. Fix any misreads, then Claude grades it and gives feedback.
+4. Say how hard it felt. Your topic rating, your overall rating and the question's difficulty all update.
+
+### No-wifi mode
+Turn it on in the sidebar. The tablet capture and Claude are not used at all: hints are the prepared ones, and **Show full solution** lets you mark yourself. Self-marked questions change your Elo and are labelled in History. Fonts and maths rendering are bundled, so the app itself needs no internet.
+
+### Study sessions and breaks
+Opening your first question asks you to choose a session:
+
+| Session | Study | Break |
+| --- | --- | --- |
+| Lemma | 25 min | 5 min |
+| Proposition | 50 min | 10 min |
+| Theorem | 3 hours | 30 min |
+
+- Once the time is up **and** you have just finished a question, you get 2 minutes to look over the answer. Then the break starts by itself. Pressing **Next** during those 2 minutes starts it early. Skipping a question doesn't count as finishing it.
+- The app is locked during a break, and the next question opens when it ends. The question's own timer starts then too.
+- The clock only runs while a MathTrainer page is open. Closing the app or putting the PC to sleep pauses it, and being away for over 2 hours ends the session.
+- The times are set in `src/mathtrainer/study.py`.
+
+### Moving to another computer
+**Move to another computer** in the sidebar downloads one zip with your questions, Elo, history and answer pages. To use it on your laptop:
+
+1. Get the code from GitHub and follow **Setup** below.
+2. Start MathTrainer there, open the same page and import the zip.
+
+Importing replaces the Elo and history on that computer (two histories can't be merged), so always export from the computer you used last. What was there before is saved in `data/backups/`. Git ignores the zip, because the questions come from copyrighted books.
+
+### Trying a question again
+A repeat counts towards your Elo once 14 days have passed since you passed it, or 3 days since you didn't. Sooner than that it is saved as review: you get XP, but your Elo doesn't move, because the solution is still fresh.
+
+### XP, ranks and badges
+XP is 5 per finished question plus up to 10 per difficulty level, scaled by your score. Ranks come from your rating. Levels, streaks and badges are worked out from your attempt history (`src/mathtrainer/gamify.py`). Sound can be switched off in the sidebar.
 
 The AI runs on the **Claude Agent SDK**, which uses your Claude Code login and subscription, so no API key is needed.
 
@@ -29,7 +71,9 @@ You must be logged in to Claude Code (`claude` once in a terminal).
 
 If you aren't using Screen Share, every attempt also accepts an uploaded PNG, JPG or PDF exported from the tablet.
 
-## Building the question bank (Gallian, chapters 2–7)
+## Building the question banks
+
+### Group theory (Gallian, chapters 2–7)
 
 ```powershell
 .venv\Scripts\python -m mathtrainer.ingest.extract_questions gallian   # page images -> exercises.json + answers.json
@@ -38,6 +82,20 @@ If you aren't using Screen Share, every attempt also accepts an uploaded PNG, JP
 ```
 
 Each question is a human-editable `.md` file. Reference solutions are AI-written and marked `verified: false`. Review them on the **Questions** page, which also lets you edit a question and mark it verified. To add a book, add a `Book` entry in `src/mathtrainer/ingest/render_pages.py`.
+
+### Electromagnetism 1
+
+```powershell
+.venv\Scripts\python -m mathtrainer.ingest.course_candidates        # collect problems from the four textbooks
+.venv\Scripts\python -m mathtrainer.ingest.course_enrich --total 90 # choose, write and check questions
+.venv\Scripts\python -m mathtrainer.ingest.load
+```
+
+- Problems come from Griffiths, Grant & Phillips, Jackson (converted to SI) and Purcell. This Purcell has no problem sets, so its questions are written from its derivations and labelled that way.
+- Each question is rewritten in the notation of `combined notes.pdf`, then checked by a second AI pass that works it out independently.
+- The past paper is only used as an exclusion list, so you can still sit it as a mock.
+- To add questions, run the second command with a larger `--total`. Existing questions are kept. It stops starting new questions at 70% of your Claude usage limit (`--max-usage`), and running it again carries on from there.
+- Courses and their units are defined in `src/mathtrainer/courses.py`.
 
 ## Running
 

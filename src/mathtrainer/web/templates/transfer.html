@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Move data · MathTrainer{% endblock %}
+{% block body %}
+<h1>Move to another computer</h1>
+{% if done %}<div class="note" role="status">Import finished. Your questions, Elo and history are all here.</div>{% endif %}
+{% if error %}<div class="error" role="alert">{{ error }} Nothing was changed.</div>{% endif %}
+<div class="cards">
+  <section class="panel">
+    <h2>Export</h2>
+    <p>Saves one zip file with all your questions and solutions, your Elo, history and answer pages.</p>
+    <p class="muted">The textbooks aren't included. The questions come from copyrighted books, so keep the file to yourself.</p>
+    <a class="btn primary" href="/transfer/export">Download export</a>
+  </section>
+  <section class="panel">
+    <h2>Import</h2>
+    <p>Open this page on the other computer and choose the file you exported.</p>
+    <p class="muted">This replaces the Elo and history on that computer. They can't be merged, so always export from the one you used last. What was there before is saved in <code>data/backups</code>.</p>
+    <form method="post" action="/transfer/import" enctype="multipart/form-data" onsubmit="return confirm('Replace the Elo and history on this computer?')">
+      <p><input type="file" name="file" accept=".zip" required aria-label="MathTrainer export"></p>
+      <button class="btn">Import</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

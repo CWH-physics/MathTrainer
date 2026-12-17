@@ -1,0 +1,3 @@
+<div class="rendered">{{ q.reference_solution|md }}</div>
+{% if not q.verified %}<p class="muted small">Written by AI. {{ 'Checked by a second AI pass, but not by a person.' if q.unit else 'Not yet checked by a person.' }}</p>{% endif %}
+{% if q.book_answer %}<h4>Answer in the book</h4><div class="rendered">{{ q.book_answer|md }}</div>{% endif %}

@@ -1,0 +1,13 @@
+{% if swapped %}<div id="actions" hx-swap-oob="delete"></div>{% endif %}
+<div class="panel">
+  <h2>Full solution</h2>
+  {% include "_solution.html" %}
+</div>
+<form class="panel" hx-post="/attempt/{{ a.id }}/self-mark" hx-target="#flow">
+  <fieldset><legend>Compare it with yours. How did you do?</legend><div class="scale marks">
+  {% for k, d in [('correct','Complete and right'),('minor_gaps','Right idea, small slip'),('major_gaps','Missing a key step'),('incorrect','Wrong or no progress')] %}
+  <label><input type="radio" name="verdict" value="{{ k }}" required><span><b>{{ verdict_labels[k] }}</b>{{ d }}</span></label>{% endfor %}
+  </div></fieldset>
+  {% include "_difficulty.html" %}
+  <button class="btn primary">{{ 'Update my rating' if counts else 'Save' }}</button>
+</form>

@@ -12,15 +12,25 @@ import re
 from pathlib import Path
 from typing import Any, AsyncIterator
 
-from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
+from claude_agent_sdk import ClaudeAgentOptions, RateLimitEvent, ResultMessage, query
 
 from . import config
 
 _MEDIA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 
 
+# Fraction of each subscription window used, as last reported: {"five_hour": 0.04, "seven_day": 0.01}
+usage: dict[str, float] = {}
+
+
 class LLMError(RuntimeError):
     pass
+
+
+def _note_usage(event: RateLimitEvent) -> None:
+    for name, w in (event.rate_limit_info.raw.get("unifiedWindows") or {}).items():
+        if w.get("utilization") is not None:
+            usage[name] = float(w["utilization"])
 
 
 def _image_block(path: Path) -> dict[str, Any]:
@@ -74,6 +84,8 @@ async def run_structured(
         async for msg in query(prompt=_messages(prompt, images or []), options=options):
             if isinstance(msg, ResultMessage):
                 result = msg
+            elif isinstance(msg, RateLimitEvent):
+                _note_usage(msg)
 
     try:
         await asyncio.wait_for(_run(), timeout=config.LLM_TIMEOUT_S)

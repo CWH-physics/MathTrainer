@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_art.html" import art %}
+{% block body %}
+<h1>What are we working on?</h1>
+<div class="tiles">
+  <a class="tile revisel" href="/revisel">{{ art('revisel') }}<b>Revisel</b><span>Skills from your uni courses, in step with the notes</span></a>
+  <a class="tile trainl" href="/trainl">{{ art('trainl') }}<b>Trainl</b><span>Make course notes between questions. Coming later</span></a>
+  <a class="tile practicel" href="/practicel">{{ art('practicel') }}<b>Practicel</b><span>General skills, like abstract algebra</span></a>
+</div>
+{% if unfinished %}
+<div class="resume">
+  {% for a, q in unfinished %}<a href="/attempt/{{ a.id }}"><span>Unfinished</span><b>{{ q.label }}</b> {{ q.topic|topic }}<i>Resume</i></a>{% endfor %}
+</div>
+{% endif %}
+<section class="split">
+  <div class="panel">
+    <div class="panel-head"><h2>Rating</h2><select id="series" aria-label="Topic shown in the chart" hidden></select></div>
+    <div id="chart" data-series='{{ series|tojson }}'></div>
+  </div>
+  <div class="panel">
+    <h2>Today</h2>
+    <div class="goal"><div class="ring" style="--p:{{ me.goal_pct }}"><b>{{ me.today }}/{{ me.goal }}</b></div>
+      <p>{% if me.today >= me.goal %}Daily goal done.{% else %}{{ me.goal - me.today }} more to reach your daily goal.{% endif %}
+      <span class="muted">{% if me.run > 1 %}{{ me.run }} passed in a row.{% elif me.streak %}{{ me.streak }}-day streak.{% else %}Finish one today to start a streak.{% endif %}</span></p></div>
+    {% if me.rank.next %}<p class="muted">Next rank: {{ me.rank.next.symbol }} {{ me.rank.next.name }} at {{ me.rank.next.at }}</p>{% endif %}
+  </div>
+</section>
+<section class="panel">
+  <h2>Badges</h2>
+  <div class="badges">{% for b in me.badges %}<div class="badge {{ 'earned' if b.earned }}"><span>{{ b.symbol }}</span><div><b>{{ b.name }}</b><small>{{ b.description }}</small></div></div>{% endfor %}</div>
+</section>
+{% endblock %}

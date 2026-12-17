@@ -10,6 +10,7 @@ TEXTBOOKS = DATA / "Textbooks_pdfs"
 QUESTIONS_DIR = DATA / "questions"
 CAPTURES_DIR = DATA / "captures"
 PAGES_DIR = DATA / "pages"
+BACKUPS_DIR = DATA / "backups"
 DB_PATH = Path(os.environ.get("MT_DB_PATH", DATA / "mathtrainer.db"))
 
 

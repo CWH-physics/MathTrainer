@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Start a session · MathTrainer{% endblock %}
+{% block body %}
+<h1>How long between breaks?</h1>
+<p class="muted">When the time is up, you finish the question you're on and get 2 minutes to look over the answer. Then the break starts by itself.</p>
+<form method="post" action="/session" class="tiles sessions">
+  <input type="hidden" name="next" value="{{ next }}">
+  {% for key, m in modes.items() %}
+  {% set colour = ['revisel', 'trainl', 'practicel'][loop.index0] %}
+  <button class="tile {{ colour }} solid" name="mode" value="{{ key }}">
+    <svg class="dial" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" pathLength="100"/><circle class="work" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="{{ (100 * m.work_min / (m.work_min + m.break_min))|round(1) }} 100"/></svg>
+    <b>{{ m.name }}</b>
+    <span>{{ '3 hours' if m.work_min == 180 else m.work_min ~ ' minutes' }} on, {{ m.break_min }} minutes off</span>
+    <small>{{ m.blurb }}</small>
+  </button>
+  {% endfor %}
+</form>
+{% endblock %}

@@ -1,18 +1,12 @@
 {% extends "base.html" %}
+{% block title %}Question bank · MathTrainer{% endblock %}
 {% block body %}
-<h2>Questions ({{ qs|length }})</h2>
-<table>
-  <thead><tr><th>ID</th><th>Subtopics</th><th>Prior</th><th>Rating</th><th>Attempts</th><th>Book answer</th><th>Verified</th><th></th></tr></thead>
-  <tbody>
-  {% for q in qs %}
-  <tr>
-    <td><a href="/questions/{{ q.id }}">{{ q.id }}</a></td>
-    <td class="small">{{ q.subtopics|join(', ') }}</td>
-    <td>{{ q.difficulty_prior }}</td><td>{{ q.rating|round|int }}</td><td>{{ q.n_attempts }}</td>
-    <td>{{ '✓' if q.book_answer else '' }}</td><td>{{ '✓' if q.verified else '' }}</td>
-    <td><a class="btn small" href="/question/{{ q.id }}/start">Practise</a></td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+<h1>Question bank</h1><p class="muted">{{ qs|length }} questions. Opening one shows its solution.</p>
+{% for topic, group in qs|groupby('topic') %}<h2>{{ topic|topic }} ({{ group|length }})</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Question</th><th>Tags</th><th>Level</th><th>Rating</th><th>Tries</th><th>Book answer</th><th>Verified</th><th></th></tr></thead>
+  <tbody>{% for q in group %}<tr><td><a href="/questions/{{ q.id }}">{{ q.label }}</a></td><td class="small">{{ q.subtopics|join(', ')|replace('_', ' ') }}</td>
+    <td>{{ q.difficulty_prior }}</td><td>{{ q.rating|round|int }}</td><td>{{ q.n_attempts }}</td><td>{{ '✓' if q.book_answer }}</td><td>{{ '✓' if q.verified }}</td>
+    <td><a class="btn small" href="/question/{{ q.id }}/start">Play</a></td></tr>{% endfor %}</tbody>
+</table></div>{% endfor %}
 {% endblock %}

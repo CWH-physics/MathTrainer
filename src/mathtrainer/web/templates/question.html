@@ -1,20 +1,17 @@
 {% extends "base.html" %}
+{% block title %}{{ q.label }} · MathTrainer{% endblock %}
 {% block body %}
-<p><a href="/questions">← all questions</a></p>
+<p><a href="/questions">← Question bank</a></p>
+<h1>{{ q.label }} {% if q.verified %}<span class="pill">Verified</span>{% endif %}</h1>
 <div class="attempt">
-  <section class="left">
-    <div class="card"><div class="label">{{ q.id }} {% if q.verified %}<span class="pill">verified</span>{% endif %}</div>{{ q.statement|md }}</div>
-    {% if q.book_answer %}<div class="card"><div class="label">Book answer</div>{{ q.book_answer|md }}</div>{% endif %}
-    <div class="card"><div class="label">Reference solution</div>{{ q.reference_solution|md }}</div>
-    {% for h in q.hints %}<div class="card hint"><div class="label">Hint {{ loop.index }}</div>{{ h|md }}</div>{% endfor %}
+  <section>
+    {% if q.background %}<div class="panel background"><b>Background</b>{{ q.background|md }}</div>{% endif %}
+    <div class="paper">{{ q.statement|md }}</div>
+    <div class="panel"><h2>Full solution</h2>{% include "_solution.html" %}</div>
+    {% for h in q.hints %}<div class="panel hint"><b>Hint {{ loop.index }}</b>{{ h|md }}</div>{% endfor %}
   </section>
-  <section class="right">
-    <form method="post" class="card">
-      <div class="label">Edit source ({{ q.source_path }})</div>
-      <textarea name="raw" rows="30" spellcheck="false">{{ raw }}</textarea>
-      <button class="btn">Save</button>
-      <button class="btn primary" name="verify" value="1">Save &amp; mark verified</button>
-    </form>
-  </section>
+  <section><form method="post" class="panel"><h2>Edit source</h2><p class="small muted">{{ q.source_path }}</p>
+      <textarea name="raw" rows="30" spellcheck="false" aria-label="Question source">{{ raw }}</textarea>
+      <div class="row"><button class="btn">Save</button><button class="btn primary" name="verify" value="1">Save and mark verified</button></div></form></section>
 </div>
 {% endblock %}

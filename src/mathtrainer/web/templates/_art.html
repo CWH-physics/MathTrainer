@@ -1,0 +1,13 @@
+{# Line art for the three modes; colour comes from currentColor. #}
+{% macro art(mode) %}
+<svg class="art" viewBox="0 0 120 90" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+{% if mode == 'revisel' %}
+<path d="M44 45H76"/><path d="M42 40C50 22 70 22 78 40"/><path d="M42 50C50 68 70 68 78 50"/><path d="M38 38C40 2 80 2 82 38"/><path d="M38 52C40 88 80 88 82 52"/><path d="M33 41C22 32 14 26 6 24"/><path d="M33 49C22 58 14 64 6 66"/><path d="M87 41C98 32 106 26 114 24"/><path d="M87 49C98 58 106 64 114 66"/><path d="M32 45H4M88 45H116"/></g>
+<circle cx="38" cy="45" r="8" fill="currentColor"/><circle cx="82" cy="45" r="8" fill="currentColor"/><g stroke="#22202b" stroke-width="2.5" stroke-linecap="round"><path d="M34 45h8M38 41v8M78 45h8"/>
+{% elif mode == 'trainl' %}
+<path d="M60 20C48 11 30 10 16 14v60c14-4 32-3 44 6 12-9 30-10 44-6V14C90 10 72 11 60 20zM60 20v60"/><path d="M26 28c8-2 16-1 24 2M26 40c8-2 16-1 24 2M26 52c8-2 16-1 24 2M70 30c6-2 10-3 16-3"/><path d="M72 62l4-12 24-28 8 7-24 28z"/>
+{% else %}
+<path d="M60.0 9.0L88.1 22.6L95.1 53.0L75.6 77.4L44.4 77.4L24.9 53.0L31.9 22.6z"/><path d="M60.0 9.0L95.1 53.0L44.4 77.4L31.9 22.6L88.1 22.6L75.6 77.4L24.9 53.0z" opacity=".5"/><path d="M60.0 9.0L75.6 77.4L31.9 22.6L95.1 53.0L24.9 53.0L88.1 22.6L44.4 77.4z" opacity=".3"/></g><g fill="currentColor"><circle cx="60.0" cy="9.0" r="5"/><circle cx="88.1" cy="22.6" r="5"/><circle cx="95.1" cy="53.0" r="5"/><circle cx="75.6" cy="77.4" r="5"/><circle cx="44.4" cy="77.4" r="5"/><circle cx="24.9" cy="53.0" r="5"/><circle cx="31.9" cy="22.6" r="5"/>
+{% endif %}
+</g></svg>
+{% endmacro %}

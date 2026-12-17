@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import io
-from datetime import datetime
 from pathlib import Path
 
 import pymupdf
@@ -10,7 +9,7 @@ from PIL import Image
 from sqlmodel import Session, col, select
 
 from . import capture as cap
-from . import config, db, rating, selector
+from . import config, courses, db, gamify, rating, selector
 from .agents import grade as grade_agent
 from .agents import hint as hint_agent
 from .agents import transcribe as transcribe_agent
@@ -34,23 +33,36 @@ def weakest_topic(s: Session) -> str:
     return min(ts, key=lambda t: db.get_rating(s, t).value)
 
 
-def next_question(s: Session, topic: str | None, exclude: set[str] = frozenset()) -> Question:
+def completed(s: Session) -> list[Attempt]:
+    """Finished attempts (rated or review-only), oldest first."""
+    return list(s.exec(select(Attempt).where(col(Attempt.status).in_(gamify.DONE))
+                       .order_by(col(Attempt.rated_at))).all())
+
+
+def _candidate(q: Question, last: Attempt | None) -> selector.Candidate:
+    return selector.Candidate(q.id, q.rating, last and last.rated_at, last and last.final_score)
+
+
+def next_question(s: Session, topic: str | None, exclude: set[str] = frozenset(), unit: str = "") -> Question:
     topic = topic or weakest_topic(s)
-    qs = s.exec(select(Question).where(Question.topic == topic)).all()
-    last: dict[str, Attempt] = {}
-    for a in s.exec(select(Attempt).where(Attempt.status == "rated").order_by(col(Attempt.rated_at))).all():
-        last[a.question_id] = a
-    cands = [selector.Candidate(q.id, q.rating,
-                                last[q.id].rated_at if q.id in last else None,
-                                last[q.id].final_score if q.id in last else None) for q in qs]
+    query = select(Question).where(Question.topic == topic)
+    qs = s.exec(query.where(Question.unit == unit) if unit else query).all()
+    last = {a.question_id: a for a in completed(s)}
+    cands = [_candidate(q, last.get(q.id)) for q in qs]
     c = selector.choose(cands, theta_for(s, topic), db.utcnow(), exclude=exclude)
     if c is None:
         raise PracticeError(f"no questions available for topic {topic}")
     return s.get(Question, c.question_id)
 
 
-def start_attempt(s: Session, q: Question) -> Attempt:
-    a = Attempt(question_id=q.id, topic=q.topic)
+def affects_rating(s: Session, q: Question) -> bool:
+    """False if the question was finished too recently: its solution is fresh, so repeating it is review only."""
+    last = next((a for a in reversed(completed(s)) if a.question_id == q.id), None)
+    return selector.eligible(_candidate(q, last), db.utcnow())
+
+
+def start_attempt(s: Session, q: Question, unit: str = "") -> Attempt:
+    a = Attempt(question_id=q.id, topic=q.topic, unit=unit)
     s.add(a)
     s.commit()
     s.refresh(a)
@@ -112,37 +124,73 @@ def _capture_files(a: Attempt) -> list[Path]:
 
 # ---------- agents ------------------------------------------------------------------------------
 
-async def hint(s: Session, a: Attempt, q: Question) -> dict:
+async def hint(s: Session, a: Attempt, q: Question, offline: bool = False) -> dict:
+    """Next hint: tailored to the student's page, or straight from the prepared ladder when offline."""
     given = a.jget("hints")
     if len(given) >= 3:
         raise PracticeError("all three hints have already been given")
+    if offline:
+        return _prepared_hint(s, a, q, given)
     work: list[Path] = []
     try:  # look at the current state of the page, if Screen Share is running
         work = [cap.capture(config.CAPTURES_DIR / f"attempt{a.id:05d}_hint{len(given) + 1}.png")]
     except Exception:
         work = _capture_files(a)[-1:]
     try:
-        r = await hint_agent.next_hint(q.statement, q.reference_solution, q.hints, given, work)
-        text = r["hint"]
+        r = await hint_agent.next_hint(q.full_text, q.reference_solution, q.hints, given, work)
     except Exception as e:  # fall back to the prepared ladder
-        ladder = q.hints
-        text = ladder[len(given)] if len(given) < len(ladder) else "Re-read the definitions involved."
-        r = {"hint": text, "level": len(given) + 1, "fallback_reason": str(e)}
+        return {**_prepared_hint(s, a, q, given), "fallback_reason": str(e)}
+    _add_hint(s, a, given, r["hint"])
+    return r
+
+
+def _add_hint(s: Session, a: Attempt, given: list[str], text: str) -> None:
     a.jset("hints", given + [text])
     s.add(a)
     s.commit()
-    return r
+
+
+def _prepared_hint(s: Session, a: Attempt, q: Question, given: list[str]) -> dict:
+    ladder = q.hints
+    text = ladder[len(given)] if len(given) < len(ladder) else "Re-read the definitions involved."
+    _add_hint(s, a, given, text)
+    return {"hint": text, "level": len(given) + 1}
+
+
+def _stop_clock(a: Attempt) -> None:
+    a.submitted_at = a.submitted_at or db.utcnow()
+    a.seconds_spent = int((a.submitted_at - a.started_at).total_seconds())
+
+
+def reveal_solution(s: Session, a: Attempt) -> None:
+    """No-wifi mode: show the full solution so the student can mark their own work."""
+    if a.status not in ("open", "transcribed", "revealed"):
+        raise PracticeError("this attempt is already marked")
+    _stop_clock(a)
+    a.status = "revealed"
+    s.add(a)
+    s.commit()
+
+
+def self_mark(s: Session, a: Attempt, verdict: str) -> None:
+    if a.status != "revealed":
+        raise PracticeError("look at the full solution before marking yourself")
+    if verdict not in grade_agent.VERDICT_SCORES:
+        raise PracticeError(f"unknown verdict {verdict}")
+    a.verdict, a.grade_score = verdict, grade_agent.VERDICT_SCORES[verdict]
+    a.self_marked, a.status = True, "graded"
+    s.add(a)
+    s.commit()
 
 
 async def submit_and_transcribe(s: Session, a: Attempt, q: Question) -> dict:
     files = _capture_files(a)
     if not files:
         raise PracticeError("no answer pages captured yet")
-    r = await transcribe_agent.transcribe(files, q.statement)
+    r = await transcribe_agent.transcribe(files, q.full_text)
     a.transcription = r["latex"]
     a.jset("transcription_meta", r)
-    a.submitted_at = a.submitted_at or db.utcnow()
-    a.seconds_spent = int((a.submitted_at - a.started_at).total_seconds())
+    _stop_clock(a)
     a.status = "transcribed"
     s.add(a)
     s.commit()
@@ -152,9 +200,12 @@ async def submit_and_transcribe(s: Session, a: Attempt, q: Question) -> dict:
 async def grade(s: Session, a: Attempt, q: Question, edited_transcription: str | None = None) -> dict:
     if edited_transcription is not None:
         a.transcription = edited_transcription
+    if a.status not in ("transcribed", "graded"):
+        raise PracticeError("this attempt can't be graded now")
     if not a.transcription.strip():
         raise PracticeError("nothing to grade: transcription is empty")
-    r = await grade_agent.grade(q.statement, q.reference_solution, q.book_answer, a.transcription, a.jget("hints"))
+    r = await grade_agent.grade(q.full_text, q.reference_solution, q.book_answer, a.transcription, a.jget("hints"),
+                                courses.subject_of(q.topic))
     a.jset("grade", r)
     a.verdict, a.grade_score, a.status = r["verdict"], r["score"], "graded"
     s.add(a)
@@ -188,17 +239,28 @@ def _apply(s: Session, a: Attempt, q: Question) -> rating.Update:
     return u
 
 
-def finish(s: Session, a: Attempt, q: Question, self_difficulty: int | None) -> rating.Update:
+def finish(s: Session, a: Attempt, q: Question, self_difficulty: int | None) -> dict:
+    """Close the attempt, update Elo unless it is review only, and return what to celebrate."""
     if a.status != "graded":
         raise PracticeError("attempt must be graded before rating")
-    a.self_difficulty = self_difficulty
-    a.status, a.rated_at = "rated", db.utcnow()
-    u = _apply(s, a, q)
+    before = profile(s)
+    rated = affects_rating(s, q)
+    a.self_difficulty, a.rated_at = self_difficulty, db.utcnow()
+    if rated:
+        a.status = "rated"
+        _apply(s, a, q)
+    else:
+        a.status = "reviewed"
+        a.final_score = rating.outcome_score(a.grade_score or 0.0, len(a.jget("hints")), self_difficulty)
+        a.expected = rating.expected(theta_for(s, a.topic), q.rating)
+        s.add(a)
     s.commit()
-    return u
+    return gamify.celebration(before, profile(s), a)
 
 
 def skip(s: Session, a: Attempt) -> None:
+    if a.status in gamify.DONE:
+        raise PracticeError("this attempt is already finished")
     a.status = "skipped"
     s.add(a)
     s.commit()
@@ -220,22 +282,71 @@ def recompute_all(s: Session) -> int:
     return len(attempts)
 
 
-# ---------- dashboard ---------------------------------------------------------------------------
+# ---------- profile, courses, history ------------------------------------------------------------
 
-def dashboard(s: Session) -> dict:
+def profile(s: Session) -> dict:
+    """XP, level, streaks and badges, plus overall rating and rank."""
+    difficulty = dict(s.exec(select(Question.id, Question.difficulty_prior)).all())
     g = db.get_rating(s, db.GLOBAL)
-    topic_rows = []
+    return {**gamify.profile(completed(s), difficulty, db.utcnow().astimezone().date()),
+            "rating": g.value, "n_rated": g.n, "rank": gamify.rank(g.value)}
+
+
+def topic_cards(s: Session, in_courses: bool) -> list[dict]:
+    cards = []
+    done = {a.question_id for a in completed(s)}
     for t in db.topics(s):
-        r = db.get_rating(s, t)
-        n_q = len(s.exec(select(Question.id).where(Question.topic == t)).all())
-        topic_rows.append({"topic": t, "theta": g.value + r.value, "n": r.n, "questions": n_q})
-    recent = s.exec(select(Attempt).where(Attempt.status == "rated")
-                    .order_by(col(Attempt.rated_at).desc()).limit(15)).all()
-    history = s.exec(select(Attempt).where(Attempt.status == "rated").order_by(col(Attempt.rated_at))).all()
-    return {"global": g.value, "n_global": g.n, "topics": topic_rows, "recent": recent,
-            "history": [(a.rated_at.isoformat(timespec="minutes"), round(a.theta_topic_after or 0), a.topic)
-                        for a in history]}
+        if (t in courses.COURSES) != in_courses:
+            continue
+        ids = s.exec(select(Question.id).where(Question.topic == t)).all()
+        theta = theta_for(s, t)
+        cards.append({"topic": t, "title": courses.topic_title(t), "theta": theta, "rank": gamify.rank(theta),
+                      "n": db.get_rating(s, t).n, "questions": len(ids), "done": len(done & set(ids)),
+                      "course": courses.COURSES.get(t)})
+    return cards
 
 
-def now() -> datetime:
-    return db.utcnow()
+def unit_progress(s: Session, course: courses.Course) -> list[dict]:
+    """Per unit: questions finished at least once, and 0-3 stars for average best mark across the unit."""
+    best: dict[str, float] = {}
+    for a in completed(s):
+        best[a.question_id] = max(best.get(a.question_id, 0.0), a.final_score or 0.0)
+    rows = []
+    for u in course.units:
+        ids = s.exec(select(Question.id).where(Question.topic == course.topic, Question.unit == u.slug)).all()
+        mastery = sum(best.get(i, 0.0) for i in ids) / len(ids) if ids else 0.0
+        rows.append({"unit": u, "questions": len(ids), "done": sum(i in best for i in ids),
+                     "pct": round(100 * mastery), "stars": sum(mastery >= x for x in (0.3, 0.6, 0.85))})
+    return rows
+
+
+def rating_history(s: Session) -> list[dict]:
+    """Rating after each rated attempt, per topic, for the progress chart."""
+    return [{"t": a.rated_at.astimezone().strftime("%d %b %H:%M"), "rating": round(a.theta_topic_after),
+             "topic": a.topic, "id": a.id} for a in completed(s) if a.theta_topic_after is not None]
+
+
+def unfinished(s: Session) -> list[tuple[Attempt, Question]]:
+    """Attempts with work in them that can be resumed, newest first (an untouched question isn't worth listing)."""
+    rows = s.exec(select(Attempt).where(col(Attempt.status).in_(["open", "transcribed", "revealed", "graded"]))
+                  .order_by(col(Attempt.started_at).desc())).all()
+    return [(a, s.get(Question, a.question_id)) for a in rows
+            if a.status != "open" or a.jget("captures") or a.jget("hints")]
+
+
+def history(s: Session, topic: str = "", outcome: str = "") -> list[dict]:
+    """Attempted questions, most recent first, each with its finished attempts (newest first)."""
+    grouped: dict[str, list[Attempt]] = {}
+    for a in reversed(completed(s)):
+        grouped.setdefault(a.question_id, []).append(a)
+    rows = []
+    for qid, attempts in grouped.items():
+        q = s.get(Question, qid)
+        if q is None or (topic and q.topic != topic):
+            continue
+        passed = (attempts[0].grade_score or 0) >= gamify.PASS_MARK
+        if outcome and (outcome == "passed") != passed:
+            continue
+        rows.append({"q": q, "attempts": attempts, "last": attempts[0], "passed": passed,
+                     "best": max(a.final_score or 0 for a in attempts)})
+    return rows

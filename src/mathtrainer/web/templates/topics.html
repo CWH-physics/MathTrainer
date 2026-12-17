@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_art.html" import art %}
+{% block title %}{{ mode|capitalize }} · MathTrainer{% endblock %}
+{% block mode %}{{ mode }}{% endblock %}
+{% block body %}
+<div class="page-head">{{ art(mode) }}<div><h1>{{ mode|capitalize }}</h1>
+<p class="muted">{{ 'Practise the skills in a course you are taking.' if mode == 'revisel' else 'General skills, at the level your rating says you are ready for.' }}</p></div></div>
+<div class="cards">
+{% for c in cards %}
+  <div class="panel topic">
+    <div class="topic-head"><span class="rank-chip" title="{{ c.rank.name }}">{{ c.rank.symbol }}</span><div><h2>{{ c.title }}</h2>
+      <small class="muted">{{ c.course.code if c.course else c.rank.name }}</small></div><b class="num">{{ c.theta|round|int }}</b></div>
+    {% if c.course %}<p>{{ c.course.blurb }}</p>{% endif %}
+    <div class="bar"><i style="width:{{ (100 * c.done / c.questions)|round if c.questions else 0 }}%"></i></div>
+    <small class="muted">{{ c.done }} of {{ c.questions }} questions done</small>
+    {% if c.course %}<a class="btn primary" href="/revisel/{{ c.topic }}">Open course</a>
+    {% else %}<a class="btn primary" href="/practice?topic={{ c.topic }}">Play</a>{% endif %}
+  </div>
+{% else %}<p class="muted">No questions loaded yet. The README explains how to build the question bank.</p>
+{% endfor %}
+</div>
+{% endblock %}

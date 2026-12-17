@@ -1,0 +1,3 @@
+<fieldset><legend>How hard did it feel?</legend><div class="scale">
+{% for v, l in [(1,'Very easy'),(2,'Easy'),(3,'About right'),(4,'Hard'),(5,'Very hard')] %}<label><input type="radio" name="self_difficulty" value="{{ v }}" {{ 'checked' if v == 3 }}><span>{{ l }}</span></label>{% endfor %}
+</div></fieldset>
